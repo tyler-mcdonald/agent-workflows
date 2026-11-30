@@ -50,3 +50,33 @@ jobs:
           prs=$(python3 .agent-workflows/scripts/find_conflicting_prs.py "$REPO")
           echo "PRs with merge conflicts: $prs"
           echo "prs_with_merge_conflicts=$prs" >> "$GITHUB_OUTPUT"
+
+  sync:
+    needs: find
+    if: needs.find.outputs.prs_with_merge_conflicts != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.find.outputs.prs_with_merge_conflicts) }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: agent-pr-${{ matrix.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: tyler-mcdonald/agent-workflows/.github/actions/run-agent@main
+        with:
+          pr_number: ${{ matrix.number }}
+          model: ${{ inputs.model }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          agent_instructions_repo: ${{ inputs.agent_instructions_repo }}
+          agent_instructions_path: ${{ inputs.agent_instructions_path }}
+          agent_instructions_token: ${{ secrets.AGENT_INSTRUCTIONS_REPO_TOKEN }}
+          prompt: |
+            /sync-branch main
+            Then, if the result is `Needs Decision` or `Failed`, post it as a comment on PR #${{ matrix.number }} with `gh pr comment ${{ matrix.number }} --body-file <file>`. If it is `Synced` or `Up To Date`, post no comment.
