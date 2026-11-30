@@ -1,0 +1,103 @@
+name: Run agent
+description: Run Claude on a same-repo PR's head branch with the skills and agent instructions loaded
+
+inputs:
+  pr_number:
+    description: "PR to run the agent on"
+    required: true
+  prompt:
+    description: "Prompt the agent runs"
+    required: true
+  model:
+    description: "Model the agent runs on"
+    required: true
+  claude_code_oauth_token:
+    description: "Claude Code OAuth token"
+    required: true
+  agent_instructions_repo:
+    description: "Repo (owner/name) to load user-level agent instructions from; empty skips loading"
+    required: false
+    default: ""
+  agent_instructions_path:
+    description: "Path of the agent instructions file in agent_instructions_repo"
+    required: false
+    default: "claude/CLAUDE.md"
+  agent_instructions_token:
+    description: "Token with read access to agent_instructions_repo; defaults to github.token"
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Look up PR
+      id: pr
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ inputs.pr_number }}
+      shell: bash
+      run: >-
+        gh pr view "$PR" --repo "$REPO"
+        --json isCrossRepository,headRefName
+        --jq '"is_fork=\(.isCrossRepository)\nhead_ref=\(.headRefName)"'
+        >> "$GITHUB_OUTPUT"
+
+    - name: Reject fork PRs
+      if: steps.pr.outputs.is_fork == 'true'
+      env:
+        PR: ${{ inputs.pr_number }}
+      shell: bash
+      run: |
+        echo "::error::PR #$PR comes from a fork; run-agent only supports same-repo branches."
+        exit 1
+
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ steps.pr.outputs.head_ref }}
+        fetch-depth: 0
+        persist-credentials: false
+
+    - uses: actions/checkout@v7
+      with:
+        repository: tyler-mcdonald/skills
+        path: .skills-src
+        persist-credentials: false
+
+    - shell: bash
+      run: mkdir -p ~/.claude && mv .skills-src ~/.claude/skills
+
+    - name: Validate agent instructions repo
+      if: inputs.agent_instructions_repo != ''
+      env:
+        REPO: ${{ inputs.agent_instructions_repo }}
+      shell: bash
+      run: |
+        if [[ ! "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+          echo "::error::agent_instructions_repo must be owner/name, got '$REPO'"
+          exit 1
+        fi
+
+    - name: Load agent instructions
+      if: inputs.agent_instructions_repo != ''
+      env:
+        GH_TOKEN: ${{ inputs.agent_instructions_token || github.token }}
+        REPO: ${{ inputs.agent_instructions_repo }}
+        FILE_PATH: ${{ inputs.agent_instructions_path }}
+      shell: bash
+      run: |
+        encoded_path=$(jq -rn --arg p "$FILE_PATH" '$p | split("/") | map(@uri) | join("/")')
+        file_content='if type == "object" and .type == "file" then .content else error("\(env.FILE_PATH) is not a file") end'
+        gh api "repos/$REPO/contents/$encoded_path" --jq "$file_content" \
+          | base64 -d > ~/.claude/CLAUDE.md
+
+    - uses: anthropics/claude-code-action@v1
+      with:
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        bot_name: claude[bot]
+        bot_id: "209825114"
+        prompt: ${{ inputs.prompt }}
+        claude_args: |
+          --max-turns 60
+          --model ${{ inputs.model }}
+          --permission-mode auto
