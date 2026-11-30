@@ -2,6 +2,8 @@ import importlib.util
 import io
 import json
 import subprocess
+import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -64,11 +66,26 @@ class FindConflictingPrsTest(unittest.TestCase):
         self.assertEqual(sleep.call_count, fcp.RETRIES)
         self.assertIn("[1]", stderr)
 
-    def test_lets_gh_errors_reach_stderr(self):
-        with mock.patch.object(fcp.subprocess, "run", return_value=gh_result([])) as run:
-            fcp.list_open_prs("owner/repo")
-        self.assertNotIn("capture_output", run.call_args.kwargs)
-        self.assertNotIn("stderr", run.call_args.kwargs)
+    def test_lets_gh_errors_reach_stderr_and_propagate(self):
+        script = Path(fcp.__file__)
+        code = (
+            "import importlib.util,sys;"
+            f"s=importlib.util.spec_from_file_location('f',{str(script)!r});"
+            "m=importlib.util.module_from_spec(s);s.loader.exec_module(m);"
+            "m.list_open_prs('owner/repo')"
+        )
+        with tempfile.TemporaryDirectory() as bin_dir:
+            gh = Path(bin_dir, "gh")
+            gh.write_text("#!/bin/sh\necho gh-boom >&2\nexit 3\n")
+            gh.chmod(0o755)
+            result = subprocess.run(
+                [sys.executable, "-c", code],
+                env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+                capture_output=True,
+                text=True,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("gh-boom", result.stderr)
 
 
 if __name__ == "__main__":
