@@ -61,10 +61,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      issues: write
       id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 3
     concurrency:
       group: agent-pr-${{ matrix.number }}
       cancel-in-progress: false
