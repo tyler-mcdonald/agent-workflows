@@ -63,7 +63,7 @@ jobs:
       pull-requests: write
       id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     concurrency:
       group: agent-pr-${{ matrix.number }}
       cancel-in-progress: false
