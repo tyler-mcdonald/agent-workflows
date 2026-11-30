@@ -72,74 +72,15 @@ jobs:
           -f subjectId="$SUBJECT_ID"
           -f query='mutation($subjectId: ID!) { addReaction(input: {subjectId: $subjectId, content: EYES}) { clientMutationId } }'
 
-      - name: Look up PR
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ needs.gate.outputs.pr_number }}
-        run: >-
-          gh pr view "$PR" --repo "$REPO"
-          --json isCrossRepository,headRefName
-          --jq '"is_fork=\(.isCrossRepository)\nhead_ref=\(.headRefName)"'
-          >> "$GITHUB_OUTPUT"
-
-      - name: Reject fork PRs
-        if: steps.pr.outputs.is_fork == 'true'
-        env:
-          PR: ${{ needs.gate.outputs.pr_number }}
-        run: |
-          echo "::error::PR #$PR comes from a fork; handle-review only supports same-repo branches."
-          exit 1
-
-      - uses: actions/checkout@v7
+      - uses: tyler-mcdonald/agent-workflows/.github/actions/run-agent@main
         with:
-          ref: ${{ steps.pr.outputs.head_ref }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: actions/checkout@v7
-        with:
-          repository: tyler-mcdonald/skills
-          path: .skills-src
-          persist-credentials: false
-
-      - run: mkdir -p ~/.claude && mv .skills-src ~/.claude/skills
-
-      - name: Validate agent instructions repo
-        if: inputs.agent_instructions_repo != ''
-        env:
-          REPO: ${{ inputs.agent_instructions_repo }}
-        shell: bash
-        run: |
-          if [[ ! "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-            echo "::error::agent_instructions_repo must be owner/name, got '$REPO'"
-            exit 1
-          fi
-
-      - name: Load agent instructions
-        if: inputs.agent_instructions_repo != ''
-        env:
-          GH_TOKEN: ${{ secrets.AGENT_INSTRUCTIONS_REPO_TOKEN || github.token }}
-          REPO: ${{ inputs.agent_instructions_repo }}
-          FILE_PATH: ${{ inputs.agent_instructions_path }}
-        shell: bash
-        run: |
-          encoded_path=$(jq -rn --arg p "$FILE_PATH" '$p | split("/") | map(@uri) | join("/")')
-          file_content='if type == "object" and .type == "file" then .content else error("\(env.FILE_PATH) is not a file") end'
-          gh api "repos/$REPO/contents/$encoded_path" --jq "$file_content" \
-            | base64 -d > ~/.claude/CLAUDE.md
-
-      - uses: anthropics/claude-code-action@v1
-        with:
+          pr_number: ${{ needs.gate.outputs.pr_number }}
+          model: ${{ inputs.model }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          bot_name: claude[bot]
-          bot_id: "209825114"
+          agent_instructions_repo: ${{ inputs.agent_instructions_repo }}
+          agent_instructions_path: ${{ inputs.agent_instructions_path }}
+          agent_instructions_token: ${{ secrets.AGENT_INSTRUCTIONS_REPO_TOKEN }}
           prompt: |
             /handle-pr-review ${{ needs.gate.outputs.pr_url }}
             Triggered by ${{ github.event.comment.html_url || github.event.review.html_url }} (${{ github.event_name }}):
             ${{ github.event.comment.body || github.event.review.body }}
-          claude_args: |
-            --max-turns 60
-            --model ${{ inputs.model }}
-            --permission-mode auto
