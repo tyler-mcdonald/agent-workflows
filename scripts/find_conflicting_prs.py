@@ -14,6 +14,7 @@ def list_open_prs(repo):
         "gh", "pr", "list",
         "--repo", repo,
         "--state", "open",
+        "--base", "main",
         "--limit", "50",
         "--json", "number,isDraft,isCrossRepository,mergeable",
     ]
