@@ -32,8 +32,8 @@ def is_unknown(pr):
     return pr["mergeable"] == "UNKNOWN"
 
 
-def fetch_prs_with_known_mergeability(repo):
-    """PRs with GitHub's mergeability settled, retrying while any is still unknown."""
+def fetch_prs_retrying_unknown_mergeability(repo):
+    """Ready PRs, refetched up to RETRIES times while any mergeability is unknown."""
     prs = ready_same_repo_prs(repo)
     for _ in range(RETRIES):
         if not any(is_unknown(pr) for pr in prs):
@@ -43,14 +43,17 @@ def fetch_prs_with_known_mergeability(repo):
     return prs
 
 
-def conflicting_prs(prs):
+def log_unknown_prs(prs):
     unknown = [pr["number"] for pr in prs if is_unknown(pr)]
     if unknown:
         print(f"Mergeability still unknown, skipping PRs: {unknown}", file=sys.stderr)
-    return [{"number": pr["number"]} for pr in prs if pr["mergeable"] == "CONFLICTING"]
+
+
+def main(repo):
+    prs = fetch_prs_retrying_unknown_mergeability(repo)
+    log_unknown_prs(prs)
+    print(json.dumps([{"number": pr["number"]} for pr in prs if pr["mergeable"] == "CONFLICTING"]))
 
 
 if __name__ == "__main__":
-    repo = sys.argv[1]
-    json.dump(conflicting_prs(fetch_prs_with_known_mergeability(repo)), sys.stdout)
-    print()
+    main(sys.argv[1])
