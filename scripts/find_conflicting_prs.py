@@ -17,7 +17,7 @@ def list_open_prs(repo):
         "--limit", "50",
         "--json", "number,isDraft,isCrossRepository,mergeable",
     ]
-    result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    result = subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True)
     return json.loads(result.stdout)
 
 
