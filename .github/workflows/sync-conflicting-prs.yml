@@ -1,0 +1,52 @@
+name: Sync conflicting PRs
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        description: "Model the agent runs on"
+        type: string
+        required: false
+        default: "claude-sonnet-5-5"
+      agent_instructions_repo:
+        description: "Repo (owner/name) to load user-level agent instructions from; empty skips loading"
+        type: string
+        required: false
+        default: ""
+      agent_instructions_path:
+        description: "Path of the agent instructions file in agent_instructions_repo"
+        type: string
+        required: false
+        default: "claude/CLAUDE.md"
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      AGENT_INSTRUCTIONS_REPO_TOKEN:
+        required: false
+
+jobs:
+  find:
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      prs_with_merge_conflicts: ${{ steps.find.outputs.prs_with_merge_conflicts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: tyler-mcdonald/agent-workflows
+          ref: ${{ job.workflow_sha }}
+          path: .agent-workflows
+          persist-credentials: false
+
+      - name: Find conflicting PRs
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          prs=$(python3 .agent-workflows/scripts/find_conflicting_prs.py "$REPO")
+          echo "PRs with merge conflicts: $prs"
+          echo "prs_with_merge_conflicts=$prs" >> "$GITHUB_OUTPUT"
