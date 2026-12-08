@@ -50,7 +50,7 @@ Pass inputs under `with:` and secrets under `secrets:`.
 
 ## sync-conflicting-prs
 
-Runs the [`sync-branch`](https://github.com/tyler-mcdonald/skills/tree/main/sync-branch) agent skill on ready, same-repo PRs into `main` that have merge conflicts, and comments when one needs a decision.
+After the `main` branch changes, this workflow will check for any PRs with merge conflicts and run the [`sync-branch`](https://github.com/tyler-mcdonald/skills/tree/main/sync-branch) skill. It doesn't run on draft PRs.
 
 ### How to use this workflow
 
