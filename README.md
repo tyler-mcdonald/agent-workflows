@@ -50,9 +50,7 @@ Pass inputs under `with:` and secrets under `secrets:`.
 
 ## sync-conflicting-prs
 
-When `main` moves, runs the [`sync-branch`](https://github.com/tyler-mcdonald/skills/tree/main/sync-branch) agent skill on every PR that now has merge conflicts with it. If a conflict needs a human decision or the sync fails, it comments on the PR with why.
-
-It only syncs PRs that target `main`, are ready for review, and come from the same repo. Drafts, forks, and PRs stacked on another branch are skipped until they meet those conditions.
+Runs the [`sync-branch`](https://github.com/tyler-mcdonald/skills/tree/main/sync-branch) agent skill on ready, same-repo PRs into `main` that have merge conflicts, and comments when one needs a decision.
 
 ### How to use this workflow
 
@@ -84,4 +82,4 @@ jobs:
 
 ### Optional settings
 
-Takes the same [optional settings](#optional-settings) as `handle-review`, except `model` defaults to `claude-sonnet-5-5`.
+Same as [`handle-review`](#optional-settings), but `model` defaults to `claude-sonnet-5-5`.
