@@ -48,7 +48,7 @@ Pass inputs under `with:` and secrets under `secrets:`.
 | `agent_instructions_path` | input | `claude/CLAUDE.md` | Path of the instructions file in `agent_instructions_repo` |
 | `AGENT_INSTRUCTIONS_REPO_TOKEN` | secret | `github.token` | Token with read access to `agent_instructions_repo`, if it's private |
 
-## sync-conflicting-prs
+## resolve-pr-merge-conflicts
 
 After the `main` branch changes, this workflow will check for any PRs with merge conflicts and run the [`sync-branch`](https://github.com/tyler-mcdonald/skills/tree/main/sync-branch) skill. It doesn't run on draft PRs.
 
@@ -59,9 +59,9 @@ Set the `CLAUDE_CODE_OAUTH_TOKEN` in your repository
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo>
 ```
 
-Add this to the calling repo at `.github/workflows/sync-conflicting-prs.yml`
+Add this to the calling repo at `.github/workflows/resolve-pr-merge-conflicts.yml`
 ```yaml
-name: Sync conflicting PRs
+name: Resolve PR merge conflicts
 
 on:
   push:
@@ -70,12 +70,12 @@ on:
     types: [ready_for_review]
 
 jobs:
-  sync-conflicting-prs:
+  resolve-pr-merge-conflicts:
     permissions:
       contents: write
       pull-requests: write
       id-token: write
-    uses: tyler-mcdonald/agent-workflows/.github/workflows/sync-conflicting-prs.yml@main
+    uses: tyler-mcdonald/agent-workflows/.github/workflows/resolve-pr-merge-conflicts.yml@main
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
