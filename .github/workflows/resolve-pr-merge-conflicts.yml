@@ -79,12 +79,15 @@ jobs:
           REPO: ${{ github.repository }}
           PRS: ${{ needs.find.outputs.prs_with_merge_conflicts }}
         run: |
-          jq -r '.[].number' <<< "$PRS" | while read -r pr; do
+          failed=0
+          for pr in $(jq -r '.[].number' <<< "$PRS"); do
             echo "Dispatching sync for PR #$pr"
             gh api "repos/$REPO/dispatches" \
               -f event_type=resolve-pr-merge-conflicts \
-              -F "client_payload[pr]=$pr"
+              -F "client_payload[pr]=$pr" \
+              || { echo "::error::Failed to dispatch sync for PR #$pr"; failed=1; }
           done
+          exit "$failed"
 
   sync:
     needs: find
