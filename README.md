@@ -68,6 +68,8 @@ on:
     branches: [main]
   pull_request:
     types: [ready_for_review]
+  repository_dispatch:
+    types: [resolve-pr-merge-conflicts]
 
 jobs:
   resolve-pr-merge-conflicts:
