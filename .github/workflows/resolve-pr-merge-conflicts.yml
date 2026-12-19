@@ -1,4 +1,4 @@
-name: Sync conflicting PRs
+name: Resolve PR merge conflicts
 
 on:
   workflow_call:
