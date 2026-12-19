@@ -26,6 +26,10 @@ inputs:
     description: "Token with read access to agent_instructions_repo; defaults to github.token"
     required: false
     default: ""
+  allowed_bots:
+    description: "Comma-separated bots allowed to start the agent; empty allows none"
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -96,6 +100,7 @@ runs:
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         bot_name: claude[bot]
         bot_id: "209825114"
+        allowed_bots: ${{ inputs.allowed_bots }}
         prompt: ${{ inputs.prompt }}
         claude_args: |
           --max-turns 60

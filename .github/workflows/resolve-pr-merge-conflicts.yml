@@ -32,9 +32,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      prs_with_merge_conflicts: ${{ steps.find.outputs.prs_with_merge_conflicts }}
+      prs_with_merge_conflicts: ${{ steps.dispatched.outputs.prs_with_merge_conflicts || steps.find.outputs.prs_with_merge_conflicts }}
     steps:
+      - name: Read dispatched PR
+        id: dispatched
+        if: github.event_name == 'repository_dispatch'
+        env:
+          PR: ${{ toJSON(github.event.client_payload.pr) }}
+        run: |
+          if [[ ! "$PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::client_payload.pr must be a PR number, got $PR"
+            exit 1
+          fi
+          echo "prs_with_merge_conflicts=[{\"number\":$PR}]" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
+        if: github.event_name != 'repository_dispatch'
         with:
           repository: tyler-mcdonald/agent-workflows
           ref: ${{ job.workflow_sha }}
@@ -43,6 +56,7 @@ jobs:
 
       - name: Find conflicting PRs
         id: find
+        if: github.event_name != 'repository_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -51,9 +65,30 @@ jobs:
           echo "PRs with merge conflicts: $prs"
           echo "prs_with_merge_conflicts=$prs" >> "$GITHUB_OUTPUT"
 
+  dispatch:
+    needs: find
+    if: github.event_name == 'push' && needs.find.outputs.prs_with_merge_conflicts != '[]'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch a sync per conflicting PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PRS: ${{ needs.find.outputs.prs_with_merge_conflicts }}
+        run: |
+          for pr in $(jq -r '.[].number' <<< "$PRS"); do
+            echo "Dispatching sync for PR #$pr"
+            gh api "repos/$REPO/dispatches" \
+              -f event_type=resolve-pr-merge-conflicts \
+              -F "client_payload[pr]=$pr"
+          done
+
   sync:
     needs: find
-    if: needs.find.outputs.prs_with_merge_conflicts != '[]'
+    if: github.event_name != 'push' && needs.find.outputs.prs_with_merge_conflicts != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -76,6 +111,7 @@ jobs:
           agent_instructions_repo: ${{ inputs.agent_instructions_repo }}
           agent_instructions_path: ${{ inputs.agent_instructions_path }}
           agent_instructions_token: ${{ secrets.AGENT_INSTRUCTIONS_REPO_TOKEN }}
+          allowed_bots: github-actions[bot]
           prompt: |
             /sync-branch main
             Then, if the result is `Needs Decision` or `Failed`, post it as a comment on PR #${{ matrix.number }} with `gh pr comment ${{ matrix.number }} --body-file <file>`. If it is `Synced` or `Up To Date`, post no comment.

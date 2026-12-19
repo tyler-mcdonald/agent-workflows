@@ -68,6 +68,8 @@ on:
     branches: [main]
   pull_request:
     types: [ready_for_review]
+  repository_dispatch:
+    types: [resolve-pr-merge-conflicts]
 
 jobs:
   resolve-pr-merge-conflicts:
@@ -78,6 +80,15 @@ jobs:
     uses: tyler-mcdonald/agent-workflows/.github/workflows/resolve-pr-merge-conflicts.yml@main
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+The agent can't run on a `push` event, so a push to `main` only finds the conflicting PRs and sends a `resolve-pr-merge-conflicts` dispatch event for each one. The `repository_dispatch` trigger runs the sync for each of those PRs.
+
+To sync one PR by hand, send the dispatch event with its number:
+```bash
+gh api repos/<owner>/<repo>/dispatches \
+  -f event_type=resolve-pr-merge-conflicts \
+  -F "client_payload[pr]=<pr-number>"
 ```
 
 ### Optional settings
