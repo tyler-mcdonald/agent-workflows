@@ -82,8 +82,6 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
-The Claude Code action rejects `push` events, so the agent can't run on one. Instead, a push to `main` only finds the conflicting PRs and sends a `resolve-pr-merge-conflicts` dispatch event for each one. The `repository_dispatch` trigger runs the sync for each of those PRs.
-
 ### Optional settings
 
 Same as [`handle-review`](#optional-settings), but `model` defaults to `claude-sonnet-5-5`.
