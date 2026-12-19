@@ -44,7 +44,7 @@ jobs:
             echo "::error::client_payload.pr must be a PR number, got $PR"
             exit 1
           fi
-          echo "prs_with_merge_conflicts=[{\"number\":$PR}]" >> "$GITHUB_OUTPUT"
+          echo "prs_with_merge_conflicts=$(jq -nc --argjson n "$PR" '[{number:$n}]')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         if: github.event_name != 'repository_dispatch'
@@ -79,7 +79,7 @@ jobs:
           REPO: ${{ github.repository }}
           PRS: ${{ needs.find.outputs.prs_with_merge_conflicts }}
         run: |
-          for pr in $(jq -r '.[].number' <<< "$PRS"); do
+          jq -r '.[].number' <<< "$PRS" | while read -r pr; do
             echo "Dispatching sync for PR #$pr"
             gh api "repos/$REPO/dispatches" \
               -f event_type=resolve-pr-merge-conflicts \
