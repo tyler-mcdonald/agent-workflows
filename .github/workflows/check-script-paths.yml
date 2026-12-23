@@ -8,5 +8,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check every referenced script exists
-        run: grep -rhoE '\.agent-workflows/[^ "]+\.py' .github | sed 's#^\.agent-workflows/##' | xargs ls
+      - run: pipx run pytest scripts/test_script_paths.py
