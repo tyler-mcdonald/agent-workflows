@@ -61,7 +61,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          prs=$(python3 .agent-workflows/scripts/find_conflicting_prs.py "$REPO")
+          prs=$(python3 .agent-workflows/scripts/resolve_pr_merge_conflicts/find_conflicting_prs.py "$REPO")
           echo "PRs with merge conflicts: $prs"
           echo "prs_with_merge_conflicts=$prs" >> "$GITHUB_OUTPUT"
 
