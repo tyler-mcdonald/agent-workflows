@@ -1,10 +1,10 @@
-name: Check script paths
+name: Tests
 
 on:
   pull_request:
 
 jobs:
-  check-script-paths:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
