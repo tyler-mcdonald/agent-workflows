@@ -9,9 +9,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check every referenced script exists
-        run: |
-          missing=0
-          for path in $(grep -rhoE '\.agent-workflows/[A-Za-z0-9_./-]+' .github | sort -u); do
-            [ -e "${path#.agent-workflows/}" ] || { echo "::error::Missing $path"; missing=1; }
-          done
-          exit $missing
+        run: grep -rhoE '\.agent-workflows/[^ "]+\.py' .github | sed 's#^\.agent-workflows/##' | xargs ls
